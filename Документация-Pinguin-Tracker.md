@@ -345,13 +345,13 @@
 - **SQL**
 
 > Достаем настройки MFA
-```
+```sql
  SELECT type, secret, enabled
  FROM user_mfa
  WHERE user_id = :user_id;
 ```
 > Для backup-кода
-```
+```sql
  SELECT id, code_hash, used_at
  FROM user_mfa_backup_codes
  WHERE user_id = :user_id
@@ -361,7 +361,7 @@
 > Если found && used_at IS NULL -\> OK
 
 > Неудачная проверка кода -\> инкремент + лог
-```
+```sql
  UPDATE user_auth_counters
  SET failed_attempts = failed_attempts + 1,
  last_failed_at = NOW(),
@@ -377,7 +377,7 @@
  VALUES (:user_id, :email, :ip, :ua, FALSE, 'MFA_INVALID', NOW());
 ```
 > Успех -\> создать сессию, сбросить счетчики, залогировать
-```
+```sql
  INSERT INTO user_sessions (user_id, token_hash, ip, ua, created_at, last_seen_at, expires_at, revoked_at)
  VALUES (:user_id, :token_hash, :ip, :ua, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL :session_hours HOUR), NULL);
 
@@ -391,7 +391,7 @@
  VALUES (:user_id, :email, :ip, :ua, TRUE, 'MFA_SUCCESS', NOW());
 ```
 > Для backup-кода помечаем использованный
-```
+```sql
  UPDATE user_mfa_backup_codes
  SET used_at = NOW(),
  used_ip = :ip,
