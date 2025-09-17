@@ -7,13 +7,9 @@
 Платформа предназначена для школ и образовательных учреждений, позволяя:
 
 - выдавать награды и достижения ученикам,
-
 - формировать рейтинги и лидерборды,
-
 - управлять пользователями и ролями,
-
 - вести аналитику и отчетность,
-
 - контролировать подписки и тарифы.
 
 Главная концепция: организация (школа/учреждение) является ключевой сущностью, а все пользователи, классы, предметы, награды и рейтинги связаны с конкретной организацией.
@@ -47,19 +43,15 @@
 
 - **Пагинация:** ?page=1&limit=50, ответы возвращают total, page, limit.
 
-> возвращает
->
-> {
->
-> "total": 123,
->
-> "page": 1,
->
-> "limit": 50,
->
-> "items": \[ /\* ... \*/ \],
->
-> }
+ возвращает
+```json
+ {
+ "total": 123,
+ "page": 1,
+ "limit": 50,
+ "items": [    ],
+ }
+```
 
 - **Сортировка:** ?sort=created_at&organizations=desc
 
@@ -69,7 +61,7 @@
     
   { "error": { "code": "VALIDATION_ERROR", "message": "...", "details": {...} } }
 
-- **Временные зоны и язык:** показываем по user_settings.timezone/locale_override если заданы.
+- **Временные зоны и язык:** показываем по `user_settings.timezone/locale_override` если заданы.
 
 ## Коды ошибок
 
@@ -87,23 +79,23 @@
 
 ### Авторизация
 
-POST /auth/login вход в систему
+`POST /auth/login` вход в систему
 
-POST /auth/mfa/verify подтверждение MFA
+`POST /auth/mfa/verify` подтверждение MFA
 
-POST /auth/logout выход
+`POST /auth/logout` выход
 
-POST /auth/password/forgot забыли пароль (инициировать сброс)
+`POST /auth/password/forgot` забыли пароль (инициировать сброс)
 
-POST /auth/password/reset сброс пароля (по токену из email)
+`POST /auth/password/reset` сброс пароля (по токену из email)
 
 #### Вход в систему:
 
 Публично (без авторизации)
 
-- POST /auth/login
+- `POST /auth/login`
 
-  - **Content-type:** application/json
+  - **Content-type:** `application/json`
 
   - **Body:**
 
@@ -118,23 +110,16 @@ POST /auth/password/reset сброс пароля (по токену из email)
 - **Бизнес-правила:**
 
   - Email сравнивать без учета регистра
-
   - Пароль проверяется через хэш (bcrypt) в коде
-
   - Лимит попыток: использовать user_auth_counters (блокировка)
-
   - Пользователь не должен быть в статусе blocked/deleted
-
   - Если у пользователя включена MFA возвращаем mfa_required + одноразовый mfa_token , типы MFA для выбора
-
   - Если MFA выключена создаем user_sessions и возвращаем access_token
 
 - **Backend-правила:**
 
   - Для email проверка на формат email, длина ≤ 255
-
   - Проверка пароля - минимум 8 символов, минимум 1 буква, 1 цифра, 1 символ
-
   - Единое сообщение об ошибке для неверной пары email/пароль
 
 - **Validation**:
@@ -142,13 +127,11 @@ POST /auth/password/reset сброс пароля (по токену из email)
   - Frontend:
 
     - email - /^\[A-Za-z0-9.\_%+-\]+@\[A-Za-z0-9.-\]+\\\[A-Za-z\]{2,}\$/ - обязательное поле, trim
-
     - password - /^(?=.\*\[A-Za-z\])(?=.\*\d)(?=.\*\[^A-Za-z\d\])\S{8,64}\$/ - обязательное поле, trim
 
   - Backend:
 
     - email - /^\[A-Za-z0-9.\_%+-\]+@\[A-Za-z0-9.-\]+\\\[A-Za-z\]{2,}\$/ - обязательное поле, trim
-
     - password - /^(?=.\*\[A-Za-z\])(?=.\*\d)(?=.\*\[^A-Za-z\d\])\S{8,64}\$/ - обязательное поле, trim
 
 - **Responses**:
@@ -204,97 +187,70 @@ POST /auth/password/reset сброс пароля (по токену из email)
 - **SQL**
 
 > Проверка email
->
+
 > SELECT id, email, full_name, password_hash, status
->
 > FROM users
->
 > WHERE LOWER(email) = :email
->
 > LIMIT 1;
->
+
 > если status = 'deleted' -\> 401
->
 > если status = 'blocked' -\> 403
->
+
 > Счетчики/блокировки
->
 > SELECT failed_attempts, locked_until
->
 > FROM user_auth_counters
->
 > WHERE user_id = :user_id
->
 > FOR UPDATE;
->
+
 > если строки нет, создаем
->
+
 > INSERT INTO user_auth_counters (user_id, failed_attempts, updated_at)
->
 > VALUES (:user_id, 0, NOW())
->
 > ON DUPLICATE KEY UPDATE user_id = user_id;
->
 > если locked_until \> NOW() -\> 429
->
+
 > Если неверный пароль
->
+
 > счетчик
->
+
 > UPDATE user_auth_counters
->
 > SET failed_attempts = failed_attempts + 1,
->
 > last_failed_at = NOW(),
->
 > locked_until = CASE
->
 > WHEN failed_attempts + 1 \>= :max_attempts
->
 > THEN DATE_ADD(NOW(), INTERVAL :lock_minutes MINUTE)
->
 > ELSE locked_until
->
 > END
->
 > WHERE user_id = :user_id;
->
+
 > и записываем в лог
->
+
 > INSERT INTO auth_logs (user_id, email, ip, ua, success, error_code, created_at)
->
 > VALUES (:user_id, :email, :ip, :ua, FALSE, 'INVALID_CREDENTIALS', NOW());
->
+
 > Если OK и MFA включена -\> mfa_token из кода
->
+
 > и запись в лог
->
+
 > INSERT INTO auth_logs (user_id, email, ip, ua, success, error_code, created_at)
->
 > VALUES (:user_id, :email, :ip, :ua, FALSE, 'MFA_REQUIRED', NOW());
->
+
 > Если OK и MFA выключена, создаем сессию
->
+
 > INSERT INTO user_sessions (user_id, token_hash, ip, ua, created_at, last_seen_at, expires_at, revoked_at)
->
 > VALUES (:user_id, :token_hash, :ip, :ua, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL :session_hours HOUR), NULL);
->
+
 > сбрасываем счетчик
->
+
 > UPDATE user_auth_counters
->
 > SET failed_attempts = 0,
->
 > locked_until = NULL,
->
 > updated_at = NOW()
->
 > WHERE user_id = :user_id;
->
+
 > запись в лог успешного захода
->
+
 > INSERT INTO auth_logs (user_id, email, ip, ua, success, error_code, created_at)
->
 > VALUES (:user_id, :email, :ip, :ua, TRUE, 'LOGIN_SUCCESS', NOW());
 
 #### Подтверждение MFA:
@@ -307,15 +263,13 @@ POST /auth/password/reset сброс пароля (по токену из email)
 
   - **Body:**
 
-> {
->
-> "type": "totp\|sms\|email\|webauthn\|backup_code",
->
-> "code": "123456",
->
-> "mfa_token": "\<token\>"
->
-> }
+```json
+ {
+ "type": "totp\|sms\|email\|webauthn\|backup_code",
+ "code": "123456",
+ "mfa_token": "\<token\>"
+ }
+```
 
 - **Бизнес-правила:**
 
@@ -357,123 +311,93 @@ POST /auth/password/reset сброс пароля (по токену из email)
 
   - **200 OK**
 
-> {
->
-> "user": {
->
-> "id": 1054,
->
-> "email": "user@example.com",
->
-> "full_name": "Ivan Petrov"
->
-> },
->
-> "access_token": "\<jwt\>",
->
-> "token_type": "Bearer",
->
-> }
+```json
+ {
+ "user": {
+ "id": 1054,
+ "email": "user@example.com",
+ "full_name": "Ivan Petrov"
+ },
+ "access_token": "\<jwt\>",
+ "token_type": "Bearer",
+ }
+```
 
 - **400 Bad Request** некорректное тело запроса
-
-> {"message": "Invalid MFA token"}
-
+```json
+ {"message": "Invalid MFA token"}
+```
 - **401 Unauthorized**
-
-> {"message": "Invalid or incorrect MFA code"}
->
-> {"message": "MFA code has expired"}
-
+```json
+ {"message": "Invalid or incorrect MFA code"}
+```
+```json
+ {"message": "MFA code has expired"}
+```
 - **403 Forbidden**
-
-> {“message”: ”MFA is not enabled for this account”}
-
+```json
+ {“message”: ”MFA is not enabled for this account”}
+```
 - **429 Too Many Requests**
-
-> {“message”: ”Too many login attempts. Please try again later.”}
-
+```json
+ {“message”: ”Too many login attempts. Please try again later.”}
+```
 - **SQL**
 
 > Достаем настройки MFA
->
-> SELECT type, secret, enabled
->
-> FROM user_mfa
->
-> WHERE user_id = :user_id;
->
+```
+ SELECT type, secret, enabled
+ FROM user_mfa
+ WHERE user_id = :user_id;
+```
 > Для backup-кода
->
-> SELECT id, code_hash, used_at
->
-> FROM user_mfa_backup_codes
->
-> WHERE user_id = :user_id
->
-> AND code_hash = :code_hash
->
-> LIMIT 1;
->
+```
+ SELECT id, code_hash, used_at
+ FROM user_mfa_backup_codes
+ WHERE user_id = :user_id
+ AND code_hash = :code_hash
+ LIMIT 1;
+```
 > Если found && used_at IS NULL -\> OK
->
+
 > Неудачная проверка кода -\> инкремент + лог
->
-> UPDATE user_auth_counters
->
-> SET failed_attempts = failed_attempts + 1,
->
-> last_failed_at = NOW(),
->
-> updated_at = NOW(),
->
-> locked_until = CASE
->
-> WHEN failed_attempts + 1 \>= :max_attempts
->
-> THEN DATE_ADD(NOW(), INTERVAL :lock_minutes MINUTE)
->
-> ELSE locked_until
->
-> END
->
-> WHERE user_id = :user_id;
->
-> INSERT INTO auth_logs (user_id, email, ip, ua, success, error_code, created_at)
->
-> VALUES (:user_id, :email, :ip, :ua, FALSE, 'MFA_INVALID', NOW());
->
+```
+ UPDATE user_auth_counters
+ SET failed_attempts = failed_attempts + 1,
+ last_failed_at = NOW(),
+ updated_at = NOW(),
+ locked_until = CASE
+ WHEN failed_attempts + 1 \>= :max_attempts
+ THEN DATE_ADD(NOW(), INTERVAL :lock_minutes MINUTE)
+ ELSE locked_until
+ END
+ WHERE user_id = :user_id;
+
+ INSERT INTO auth_logs (user_id, email, ip, ua, success, error_code, created_at)
+ VALUES (:user_id, :email, :ip, :ua, FALSE, 'MFA_INVALID', NOW());
+```
 > Успех -\> создать сессию, сбросить счетчики, залогировать
->
-> INSERT INTO user_sessions (user_id, token_hash, ip, ua, created_at, last_seen_at, expires_at, revoked_at)
->
-> VALUES (:user_id, :token_hash, :ip, :ua, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL :session_hours HOUR), NULL);
->
-> UPDATE user_auth_counters
->
-> SET failed_attempts = 0,
->
-> locked_until = NULL,
->
-> updated_at = NOW()
->
-> WHERE user_id = :user_id;
->
-> INSERT INTO auth_logs (user_id, email, ip, ua, success, error_code, created_at)
->
-> VALUES (:user_id, :email, :ip, :ua, TRUE, 'MFA_SUCCESS', NOW());
->
+```
+ INSERT INTO user_sessions (user_id, token_hash, ip, ua, created_at, last_seen_at, expires_at, revoked_at)
+ VALUES (:user_id, :token_hash, :ip, :ua, NOW(), NOW(), DATE_ADD(NOW(), INTERVAL :session_hours HOUR), NULL);
+
+ UPDATE user_auth_counters
+ SET failed_attempts = 0,
+ locked_until = NULL,
+ updated_at = NOW()
+ WHERE user_id = :user_id;
+
+ INSERT INTO auth_logs (user_id, email, ip, ua, success, error_code, created_at)
+ VALUES (:user_id, :email, :ip, :ua, TRUE, 'MFA_SUCCESS', NOW());
+```
 > Для backup-кода помечаем использованный
->
-> UPDATE user_mfa_backup_codes
->
-> SET used_at = NOW(),
->
-> used_ip = :ip,
->
-> used_session_id = LAST_INSERT_ID()
->
-> WHERE id = :id;
+```
+ UPDATE user_mfa_backup_codes
+ SET used_at = NOW(),
+ used_ip = :ip,
+ used_session_id = LAST_INSERT_ID()
+ WHERE id = :id;
+```
 
 #### Выход:
 
