@@ -20,3 +20,74 @@ Welcome to the algorithms--homeworks wiki!
 **Контент-тип:**  `application/json`  
 **Локализация:**  Language: `en /de / ru`  
 
+```json
+ {
+ "id": 50001,
+ "type": "penguin_award",
+ "payload": {
+    "delta": 3,
+    "reason": "Homework week 3",
+    "subject_id": 108,
+    "batch_id": 90001 
+    },
+ "is_read": true,
+ "created_at": "2025-09-02T10:11:12Z"
+ },
+```
+
+##### Пометить уведомление прочитанным:
+
+владелец уведомления
+
+- PUT /orgs/:orgId/notifications/:id/read
+
+  - **Content-type:** application/json
+
+  - **Authorization:** Bearer \<jwt\>
+
+  - **Body:**
+
+> {
+>
+> "id": 50001,
+>
+> "is_read": true
+>
+> }
+
+- **Path / Query params:**
+
+  - orgId - целое число
+
+  - id - целое число
+
+- **Backend-правила:**
+
+  - orgId из пути должен совпадать с org в JWT  
+    (для superadmin - любой org)
+
+  - Организация orgId существует и status IN ('active','pending')
+
+- **Validation**:
+
+  - Frontend:
+
+<!-- -->
+
+- orgId - /^\[1-9\]\d{0,9}\$/ - в path, обязательно
+
+  - id - /^\[1-9\]\d{0,9}\$/ - в path, обязательно
+
+  <!-- -->
+
+  - Backend:
+
+    - orgId - /^\[1-9\]\d{0,9}\$/ - в path, обязательно, число
+
+    - id - /^\[1-9\]\d{0,9}\$/ - в path, обязательно
+
+  <!-- -->
+
+  - **Responses**:
+
+    - **200 OK**
